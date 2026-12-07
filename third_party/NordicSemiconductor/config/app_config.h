@@ -106,9 +106,9 @@
 #endif
 
 #ifndef APP_USBD_STRINGS_USER
-#define APP_USBD_STRINGS_USER                                                  \
-    X(APP_USBD_STRING_ID_RCP_IFACE, , APP_USBD_STRING_DESC("ThreadGroup:RCP:Spinel")) \
-    X(APP_USBD_STRING_ID_NCP_IFACE, , APP_USBD_STRING_DESC("ThreadGroup:NCP:Spinel")) \
+#define APP_USBD_STRINGS_USER                                                         \
+    X(APP_USBD_STRING_ID_RCP_IFACE, , APP_USBD_STRING_DESC("ThreadGroup:Spinel:RCP")) \
+    X(APP_USBD_STRING_ID_NCP_IFACE, , APP_USBD_STRING_DESC("ThreadGroup:Spinel:NCP")) \
     X(APP_USBD_STRING_ID_CLI_IFACE, , APP_USBD_STRING_DESC("OpenThread:CLI"))
 #endif
 
