@@ -94,7 +94,7 @@ add_library(openthread-nrf52833-softdevice-sdk
 set_target_properties(openthread-nrf52833 openthread-nrf52833-transport openthread-nrf52833-sdk openthread-nrf52833-softdevice-sdk
     PROPERTIES
         C_STANDARD 99
-        CXX_STANDARD 11
+        CXX_STANDARD 17
 )
 
 target_link_libraries(openthread-nrf52833

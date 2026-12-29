@@ -80,7 +80,7 @@ add_library(openthread-nrf52811-sdk
 set_target_properties(openthread-nrf52811 openthread-nrf52811-transport openthread-nrf52811-sdk
     PROPERTIES
         C_STANDARD 99
-        CXX_STANDARD 11
+        CXX_STANDARD 17
 )
 
 target_link_libraries(openthread-nrf52811
