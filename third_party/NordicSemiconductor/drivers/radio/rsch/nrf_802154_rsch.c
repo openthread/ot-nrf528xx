@@ -324,15 +324,37 @@ static void delayed_timeslot_start(void * p_context)
 {
     rsch_dly_ts_id_t dly_ts_id = (rsch_dly_ts_id_t)(uint32_t)p_context;
     dly_ts_t       * p_dly_ts  = &m_dly_ts[dly_ts_id];
+    bool             rearmed   = false;
 
     nrf_802154_log(EVENT_TRACE_ENTER, FUNCTION_RSCH_TIMER_DELAYED_START);
 
-    nrf_802154_rsch_delayed_timeslot_started(dly_ts_id);
+    if ((dly_ts_id == RSCH_DLY_RX) && (p_dly_ts->prio != RSCH_PRIO_IDLE))
+    {
+        uint32_t now = nrf_802154_timer_sched_time_get();
 
-    p_dly_ts->prio = RSCH_PRIO_IDLE;
+        if (nrf_802154_timer_sched_time_is_in_future(now, p_dly_ts->t0, p_dly_ts->dt))
+        {
+            // The LP timer can fire immediately if the target is within 2 RTC ticks; re-arm
+            // past that threshold so a delayed RX timeslot never starts before t0 + dt.
+            p_dly_ts->timer.t0        = now;
+            p_dly_ts->timer.dt        = 2 * nrf_802154_timer_sched_granularity_get();
+            p_dly_ts->timer.callback  = delayed_timeslot_start;
+            p_dly_ts->timer.p_context = p_context;
 
-    all_prec_update();
-    notify_core();
+            nrf_802154_timer_sched_add(&p_dly_ts->timer, true);
+            rearmed = true;
+        }
+    }
+
+    if (!rearmed)
+    {
+        nrf_802154_rsch_delayed_timeslot_started(dly_ts_id);
+
+        p_dly_ts->prio = RSCH_PRIO_IDLE;
+
+        all_prec_update();
+        notify_core();
+    }
 
     nrf_802154_log(EVENT_TRACE_EXIT, FUNCTION_RSCH_TIMER_DELAYED_START);
 }
@@ -457,12 +479,14 @@ bool nrf_802154_rsch_delayed_timeslot_request(uint32_t         t0,
 
         result = true;
     }
-    else if (requested_prio_lvl_is_at_least(RSCH_PRIO_MAX) &&
+    else if (((dly_ts_id == RSCH_DLY_RX) || requested_prio_lvl_is_at_least(RSCH_PRIO_MAX)) &&
              nrf_802154_timer_sched_time_is_in_future(now, t0, dt))
     {
         p_dly_ts->prio = prio;
         p_dly_ts->t0   = t0;
         p_dly_ts->dt   = dt;
+
+        all_prec_update();
 
         p_dly_ts->timer.t0        = t0;
         p_dly_ts->timer.dt        = dt;

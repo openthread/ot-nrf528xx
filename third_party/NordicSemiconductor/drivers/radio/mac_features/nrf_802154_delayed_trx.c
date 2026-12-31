@@ -496,7 +496,8 @@ bool nrf_802154_delayed_trx_receive(uint32_t t0,
     bool     result;
     uint16_t timeslot_length;
     uint32_t now;
-    uint32_t start = t0 + dt;
+    uint32_t start        = t0 + dt;
+    uint32_t rx_lead_time = RX_SETUP_TIME + RX_RAMP_UP_TIME;
 
     m_timeout_timer.callback  = notify_rx_timeout;
     m_timeout_timer.p_context = NULL;
@@ -528,12 +529,28 @@ bool nrf_802154_delayed_trx_receive(uint32_t t0,
 
     if (dly_rx_window_is_ongoing())
     {
-        // The ongoing window is not interrupted. If the new window starts before the ongoing window
-        // ends, reception continues until the new window starts. Otherwise, the ongoing window ends
-        // as scheduled.
+        // The ongoing window is not interrupted. If the new window (including its setup and
+        // ramp-up lead time) starts before the ongoing window ends, reception continues until
+        // the new window starts (without cutting the ongoing window short before its end or the
+        // new window's start). Otherwise, the ongoing window ends as scheduled.
         nrf_802154_timer_sched_remove(&m_timeout_timer, NULL);
 
-        if (!nrf_802154_timer_sched_time_is_in_future(start, m_timeout_timer.t0, m_timeout_timer.dt))
+        if (nrf_802154_timer_sched_time_is_in_future(start - rx_lead_time,
+                                                     m_timeout_timer.t0,
+                                                     m_timeout_timer.dt))
+        {
+            if (nrf_802154_timer_sched_time_is_in_future(start,
+                                                         m_timeout_timer.t0,
+                                                         m_timeout_timer.dt))
+            {
+                rx_lead_time = 0;
+            }
+            else
+            {
+                rx_lead_time = start - (m_timeout_timer.t0 + m_timeout_timer.dt);
+            }
+        }
+        else
         {
             nrf_802154_timer_sched_add(&m_timeout_timer, false);
         }
@@ -543,8 +560,7 @@ bool nrf_802154_delayed_trx_receive(uint32_t t0,
     m_rx_start   = start;
     m_rx_timeout = timeout;
 
-    dt -= RX_SETUP_TIME;
-    dt -= RX_RAMP_UP_TIME;
+    dt -= rx_lead_time;
 
     timeslot_length = timeout + nrf_802154_rx_duration_get(MAX_PACKET_SIZE, true);
 
@@ -552,8 +568,7 @@ bool nrf_802154_delayed_trx_receive(uint32_t t0,
 
     if (!result)
     {
-        // The window start is too close or has already passed (e.g. the window has already
-        // started), so the window starts immediately.
+        // The window ramp-up start time has already passed, so the window starts immediately.
         dly_op_state_set(RSCH_DLY_RX, DELAYED_TRX_OP_STATE_STOPPED, DELAYED_TRX_OP_STATE_PENDING);
         rx_timeslot_started_callout();
 
